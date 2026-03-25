@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ryzen Traders - Dashboard</title>
+    <style>
+        :root { --neon: #00ff88; --bg: #050505; --card: #111; --danger: #ff3e3e; --border: #222; --side: #0a0a0a; --blue: #00d1ff; }
+        * { box-sizing: border-box; transition: 0.3s; }
+        body { background: var(--bg); color: #fff; font-family: 'Inter', sans-serif; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+
+        /* Sidebar */
+        .sidebar { width: 220px; background: var(--side); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 20px; z-index: 10; }
+        .nav-brand { font-size: 18px; font-weight: 900; color: var(--neon); letter-spacing: 2px; margin-bottom: 40px; text-align: center; }
+        .nav-links { flex-grow: 1; }
+        .nav-btn { width: 100%; background: transparent; border: 1px solid transparent; color: #666; padding: 12px; border-radius: 8px; cursor: pointer; text-align: left; margin-bottom: 10px; font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+        .nav-btn:hover { color: #fff; background: #151515; }
+        .nav-btn.active { background: #00ff8810; color: var(--neon); border-color: var(--neon); }
+        .logout-btn { color: var(--danger); border-top: 1px solid var(--border); padding-top: 20px; margin-top: auto; }
+
+        /* Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 2000; backdrop-filter: blur(5px); }
+        .modal-content { background: var(--card); border: 1px solid var(--border); padding: 30px; border-radius: 15px; width: 320px; text-align: center; }
+        .modal-btn { padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; border: none; margin: 5px; }
+        .confirm-btn { background: var(--danger); color: white; }
+
+        /* Main Content */
+        .main-content { flex: 1; position: relative; padding: 40px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding-bottom: 80px; }
+        .page { display: none; width: 100%; max-width: 450px; }
+        .page.active { display: block; animation: fadeIn 0.4s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Calculator Styles */
+        .terminal { background: var(--card); border-radius: 12px; border: 1px solid var(--border); padding: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.7); }
+        .header-section { text-align: center; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        .Ryzen-title { font-size: 26px; font-weight: 900; letter-spacing: 5px; color: #fff; text-shadow: 0 0 10px var(--neon); text-transform: uppercase; margin: 0; }
+        #timer { font-size: 11px; color: var(--neon); font-family: monospace; }
+        label { font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; margin: 10px 0 5px 0; display: block; font-weight: bold; }
+        input { width: 100%; background: #161616; border: 1px solid #282828; padding: 12px; border-radius: 8px; color: #fff; font-size: 16px; outline: none; }
+        .chip-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .chip { background: #1a1a1a; padding: 10px; text-align: center; border-radius: 6px; cursor: pointer; font-size: 11px; color: #666; font-weight: bold; }
+        .chip.active { background: #00ff8815; color: var(--neon); border: 1px solid var(--neon); }
+
+        /* Analytics Section Styles */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 100%; }
+        .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; }
+        .stat-val { display: block; font-size: 24px; font-weight: 900; margin-top: 5px; }
+        .stat-label { font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* Result Panel & Warning */
+        .result-panel { background: #000; border-radius: 10px; padding: 15px; text-align: center; border: 1px solid var(--border); margin-top: 15px; min-height: 110px; display: flex; flex-direction: column; justify-content: center; }
+        #bigLot { font-size: 52px; font-weight: 900; color: var(--neon); }
+        #errorArea { color: var(--danger); font-weight: 900; font-size: 20px; text-shadow: 0 0 10px var(--danger); }
+        .stats { display: flex; justify-content: space-between; margin-top: 15px; font-size: 13px; color: #888; border-top: 1px solid #222; padding-top: 15px; }
+
+        /* Fixed Footer */
+        .fixed-footer { position: fixed; bottom: 20px; right: 40px; z-index: 100; pointer-events: none; }
+        .credit-text { font-size: 10px; color: #333; letter-spacing: 2px; text-transform: uppercase; }
+        .credit-name { color: #666; font-weight: 900; }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; flex-direction: row; padding: 10px; }
+            .nav-brand, .logout-btn { display: none; }
+            .fixed-footer { right: 20px; bottom: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="logoutModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>Exit Terminal?</h3>
+            <p style="color: #666; font-size: 13px;">Confirm to logout from system.</p>
+            <div class="modal-actions">
+                <button class="modal-btn" onclick="closeModal()" style="background:#222; color:#888;">Cancel</button>
+                <button class="modal-btn confirm-btn" onclick="confirmLogout()">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <div class="nav-brand">Ryzen PRO</div>
+        <div class="nav-links">
+            <button class="nav-btn active" onclick="showPage('calcPage', this)">📊 Calculator</button>
+            <button class="nav-btn" onclick="showPage('rulesPage', this)">⚖️ Rules</button>
+            <button class="nav-btn" onclick="showPage('analyticsPage', this)">📈 Analytics</button>
+        </div>
+        <button class="nav-btn logout-btn" onclick="openModal()">🚪 Logout</button>
+    </div>
+
+    <div class="main-content">
+        
+        <div id="calcPage" class="page active">
+            <div class="terminal">
+                <div class="header-section">
+                    <div class="Ryzen-title">Ryzen Traders</div>
+                    <div style="text-align: right;"><span id="timer">00:00:00</span></div>
+                </div>
+                <label>Asset Class</label>
+                <div class="chip-grid">
+                    <div class="chip active" onclick="setAsset(10000, this)">FOREX</div>
+                    <div class="chip" onclick="setAsset(10, this)">GOLD</div>
+                    <div class="chip" onclick="setAsset(1, this)">INDICES</div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div><label>Balance ($)</label><input type="number" id="acc" value="1000" oninput="analyze()"></div>
+                    <div><label>Risk (%)</label><input type="number" id="riskIn" value="1" step="0.5" oninput="analyze()"></div>
+                </div>
+                <label>Trade Geometry</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                    <input type="number" id="entry" placeholder="E" oninput="analyze()">
+                    <input type="number" id="sl" placeholder="S" oninput="analyze()">
+                    <input type="number" id="tp" placeholder="T" oninput="analyze()">
+                </div>
+                <div class="result-panel">
+                    <div id="outputArea"><label style="color:var(--neon); opacity:0.7; margin:0;">Recommended Lot</label><span id="bigLot">0.00</span></div>
+                    <div id="errorArea" style="display:none;">⚠️ MAX RISK 5%</div>
+                </div>
+                <div class="stats">
+                    <span>Risking: <b id="riskCash" style="color:var(--danger)">$0</b></span>
+                    <span>RR: <b id="rrVal" style="color:var(--neon)">1:0.0</b></span>
+                </div>
+            </div>
+        </div>
+
+        <div id="rulesPage" class="page">
+            <div style="background:var(--card); padding:25px; border-radius:12px; border:1px solid var(--border);">
+                <h2 style="color:var(--neon); margin:0 0 20px 0;">Trading Rules</h2>
+                <div style="border-left:2px solid var(--neon); padding-left:15px; margin-bottom:15px;">
+                    <h3 style="margin:0; font-size:16px;">Daily Loss Limit</h3>
+                    <p style="color:#666; font-size:14px; margin:5px 0 0 0;">Strictly 1% per day maximum loss.</p>
+                </div>
+                <div style="border-left:2px solid var(--neon); padding-left:15px;">
+                    <h3 style="margin:0; font-size:16px;">Confirmation</h3>
+                    <p style="color:#666; font-size:14px; margin:5px 0 0 0;">No entry without Liquidity Sweep + MSS.</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="analyticsPage" class="page">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-label">Total Trades</span>
+                    <span class="stat-val" style="color:var(--blue)">0</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Win Rate</span>
+                    <span class="stat-val" style="color:var(--neon)">0%</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Profit/Loss</span>
+                    <span class="stat-val" style="color:var(--neon)">+$0.00</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Drawdown</span>
+                    <span class="stat-val" style="color:var(--danger)">0.0%</span>
+                </div>
+            </div>
+            <div style="background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-top:20px; text-align:center;">
+                <span class="stat-label">Daily Performance</span>
+                <div style="height:10px; background:#222; border-radius:10px; margin-top:15px; position:relative; overflow:hidden;">
+                    <div style="width:45%; background:var(--neon); height:100%;"></div>
+                </div>
+                <p style="color:#666; font-size:11px; margin-top:10px;">Target: 2% profit today</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="fixed-footer">
+        <div class="credit-text">Developed By: <span class="credit-name">Aneeq Tariq</span></div>
+    </div>
+
+    <script>
+        let multiplier = 10000;
+
+        function openModal() { document.getElementById('logoutModal').style.display = 'flex'; }
+        function closeModal() { document.getElementById('logoutModal').style.display = 'none'; }
+        function confirmLogout() { window.location.href = "index.html"; }
+
+        function showPage(pageId, btn) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        function setAsset(m, el) {
+            multiplier = m;
+            document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            analyze();
+        }
+
+        function analyze() {
+            const acc = parseFloat(document.getElementById('acc').value) || 0;
+            const riskP = parseFloat(document.getElementById('riskIn').value) || 0;
+            const entry = parseFloat(document.getElementById('entry').value) || 0;
+            const sl = parseFloat(document.getElementById('sl').value) || 0;
+            const tp = parseFloat(document.getElementById('tp').value) || 0;
+
+            if (riskP > 5) {
+                document.getElementById('outputArea').style.display = 'none';
+                document.getElementById('errorArea').style.display = 'block';
+                document.getElementById('riskCash').innerText = "$" + (acc * (riskP / 100)).toFixed(0);
+                return;
+            } else {
+                document.getElementById('outputArea').style.display = 'block';
+                document.getElementById('errorArea').style.display = 'none';
+            }
+
+            const riskCash = acc * (riskP / 100);
+            document.getElementById('riskCash').innerText = "$" + riskCash.toFixed(0);
+
+            if(!entry || !sl || !tp || entry == sl) {
+                document.getElementById('bigLot').innerText = "0.00";
+                document.getElementById('rrVal').innerText = "1:0.0";
+                return;
+            }
+
+            const slDiff = Math.abs(entry - sl);
+            const tpDiff = Math.abs(tp - entry);
+            let rr = (tpDiff / slDiff);
+            let lot = (multiplier === 1) ? (riskCash / slDiff) : (riskCash / ((slDiff * multiplier) * (multiplier === 10 ? 1 : 10)));
+
+            document.getElementById('bigLot').innerText = lot.toFixed(2);
+            document.getElementById('rrVal').innerText = "1:" + rr.toFixed(1);
+        }
+
+        setInterval(() => {
+            document.getElementById('timer').innerText = new Date().toLocaleTimeString();
+        }, 1000);
+    </script>
+</body>
+</html>
